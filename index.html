@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADDRAR IV — Autonomous Debris Detection & Removal Robot | TAMUCC</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500;600&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #040810;
+  --bg2: #0a1020;
+  --bg3: #0e1528;
+  --card: #111a2e;
+  --cyan: #00d4ff;
+  --teal: #00c9a7;
+  --sea: #0077b6;
+  --green: #22c55e;
+  --lime: #a3e635;
+  --blue: #3b82f6;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #475569;
+  --border: rgba(0,212,255,0.1);
+  --glow: 0 0 40px rgba(0,212,255,0.15);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* ===== WATER RIPPLE BG ===== */
+.water-bg{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.water-bg::before{content:'';position:absolute;width:200%;height:200%;top:-50%;left:-50%;
+  background:
+    radial-gradient(ellipse 800px 400px at 30% 60%, rgba(0,119,182,0.06), transparent),
+    radial-gradient(ellipse 600px 300px at 70% 30%, rgba(0,212,255,0.04), transparent),
+    radial-gradient(ellipse 400px 200px at 50% 80%, rgba(0,201,167,0.03), transparent);
+  animation:waterDrift 20s ease-in-out infinite alternate}
+@keyframes waterDrift{0%{transform:translate(0,0) rotate(0deg)}100%{transform:translate(-30px,20px) rotate(1deg)}}
+
+/* Wave lines */
+.wave-line{position:fixed;width:120%;left:-10%;height:1px;opacity:0.04;z-index:0;pointer-events:none}
+.wave-line:nth-child(1){top:20%;background:var(--cyan);animation:waveH 8s ease-in-out infinite}
+.wave-line:nth-child(2){top:45%;background:var(--teal);animation:waveH 10s ease-in-out infinite reverse}
+.wave-line:nth-child(3){top:70%;background:var(--sea);animation:waveH 12s ease-in-out infinite}
+@keyframes waveH{0%,100%{transform:translateX(0) scaleY(1)}50%{transform:translateX(30px) scaleY(2)}}
+
+/* ===== NAV ===== */
+nav{position:fixed;top:0;width:100%;z-index:1000;backdrop-filter:blur(24px);
+  background:rgba(4,8,16,0.8);border-bottom:1px solid var(--border);transition:0.3s}
+.nav-inner{max-width:1300px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 2rem}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.4rem;letter-spacing:3px;
+  color:var(--cyan);text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;position:relative}
+.logo-icon::before{content:'';position:absolute;inset:0;border:2px solid var(--cyan);border-radius:50%;
+  clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);animation:logospin 6s linear infinite}
+@keyframes logospin{to{transform:rotate(360deg)}}
+.logo-icon::after{content:'';position:absolute;top:50%;left:50%;width:8px;height:8px;
+  background:var(--green);border-radius:50%;transform:translate(-50%,-50%);
+  box-shadow:0 0 12px var(--green);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.logo span{font-family:'JetBrains Mono',monospace;font-size:0.55rem;font-weight:400;
+  color:var(--text3);letter-spacing:1px;margin-left:0.5rem}
+.nav-links{display:flex;gap:2rem;list-style:none}
+.nav-links a{color:var(--text2);text-decoration:none;font-size:0.8rem;font-weight:500;
+  letter-spacing:1.5px;text-transform:uppercase;transition:0.3s;position:relative}
+.nav-links a:hover{color:var(--cyan)}
+.nav-links a::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:1.5px;
+  background:var(--cyan);transition:0.3s;box-shadow:0 0 8px var(--cyan)}
+.nav-links a:hover::after{width:100%}
+.hamburger{display:none;background:none;border:none;cursor:pointer;flex-direction:column;gap:4px;padding:6px}
+.hamburger span{width:22px;height:2px;background:var(--cyan);transition:0.3s}
+
+/* ===== HERO ===== */
+.hero{min-height:100vh;display:flex;align-items:center;position:relative;padding:6rem 2rem 4rem;overflow:hidden}
+.hero-inner{max-width:1300px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center;width:100%;position:relative;z-index:1}
+.hero-text{max-width:580px}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 16px;
+  border:1px solid rgba(0,212,255,0.2);border-radius:100px;margin-bottom:1.5rem;
+  font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:2px;color:var(--teal);text-transform:uppercase}
+.hero-badge::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;
+  box-shadow:0 0 8px var(--green);animation:blink 2s ease-in-out infinite}
+.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(2.8rem,6vw,5rem);
+  line-height:1.05;letter-spacing:2px;margin-bottom:0.75rem}
+.hero h1 .grad{background:linear-gradient(135deg,var(--cyan),var(--teal),var(--sea));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-desc{font-size:1.15rem;font-weight:300;color:var(--text2);line-height:1.7;margin-bottom:2rem;max-width:480px}
+.hero-stats{display:flex;gap:2rem;margin-bottom:2.5rem}
+.hero-stat{text-align:left}
+.hero-stat-val{font-family:'Syne',sans-serif;font-weight:800;font-size:1.6rem;color:var(--cyan)}
+.hero-stat-val small{font-size:0.7em;color:var(--teal);font-weight:400}
+.hero-stat-label{font-family:'JetBrains Mono',monospace;font-size:0.55rem;letter-spacing:2px;
+  color:var(--text3);text-transform:uppercase;margin-top:2px}
+.hero-cta{display:flex;gap:1rem;flex-wrap:wrap}
+
+.btn{font-family:'Outfit',sans-serif;font-weight:600;font-size:0.8rem;letter-spacing:1.5px;
+  text-transform:uppercase;padding:14px 28px;border:none;cursor:pointer;text-decoration:none;
+  transition:all 0.3s;border-radius:4px}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),var(--teal));color:var(--bg)}
+.btn-primary:hover{box-shadow:0 4px 30px rgba(0,212,255,0.3);transform:translateY(-2px)}
+.btn-ghost{background:transparent;color:var(--cyan);border:1px solid rgba(0,212,255,0.3)}
+.btn-ghost:hover{background:rgba(0,212,255,0.06);border-color:var(--cyan)}
+
+.hero-image{position:relative}
+.hero-image img{width:100%;border-radius:8px;border:1px solid var(--border);
+  box-shadow:0 20px 60px rgba(0,0,0,0.5),var(--glow)}
+.hero-image::before{content:'';position:absolute;inset:-1px;border-radius:8px;
+  background:linear-gradient(135deg,rgba(0,212,255,0.2),transparent,rgba(0,201,167,0.1));
+  z-index:1;pointer-events:none}
+.hero-image-transparent{background:transparent;border:none}
+.hero-image-transparent img{border:none;box-shadow:none;
+  filter:drop-shadow(0 10px 40px rgba(0,212,255,0.15)) drop-shadow(0 4px 20px rgba(0,0,0,0.5));
+  animation:heroFloat 6s ease-in-out infinite}
+.hero-image-transparent::before{display:none}
+.hero-render-glow{position:absolute;inset:10%;
+  background:radial-gradient(ellipse at 50% 60%,rgba(0,212,255,0.08),rgba(0,201,167,0.04) 40%,transparent 70%);
+  pointer-events:none;z-index:0;filter:blur(30px)}
+@keyframes heroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.hero-image-tag{position:absolute;bottom:12px;left:12px;z-index:2;
+  font-family:'JetBrains Mono',monospace;font-size:0.55rem;letter-spacing:2px;color:var(--cyan);
+  background:rgba(4,8,16,0.85);backdrop-filter:blur(10px);padding:6px 12px;border-radius:3px;
+  border:1px solid rgba(0,212,255,0.15);text-transform:uppercase}
+
+/* ===== SECTIONS ===== */
+section{padding:6rem 2rem;position:relative;z-index:1}
+.sec-inner{max-width:1200px;margin:0 auto}
+.sec-label{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:4px;
+  text-transform:uppercase;color:var(--teal);margin-bottom:0.5rem;display:flex;align-items:center;gap:8px}
+.sec-label::before{content:'';width:20px;height:1px;background:var(--teal)}
+.sec-title{font-family:'Syne',sans-serif;font-weight:700;font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:1px;margin-bottom:0.5rem}
+.sec-desc{color:var(--text2);font-size:1.05rem;font-weight:300;max-width:600px;margin-bottom:3rem;line-height:1.7}
+
+/* ===== ABOUT ===== */
+#about{background:var(--bg2)}
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+.about-img{position:relative;border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+.about-img img{width:100%;display:block}
+.about-img-overlay{position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(4,8,16,0.6),transparent 40%);pointer-events:none}
+.about-content h3{font-family:'Syne',sans-serif;font-size:1.2rem;color:var(--cyan);margin-bottom:1rem}
+.about-content p{color:var(--text2);line-height:1.8;font-weight:300;margin-bottom:1.5rem;font-size:1.02rem}
+.parts-list{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-top:1.5rem}
+.part-item{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;
+  font-size:0.65rem;letter-spacing:1px;color:var(--text3);text-transform:uppercase}
+.part-item::before{content:'';width:5px;height:5px;background:var(--teal);border-radius:50%;flex-shrink:0}
+.part-item.highlight{color:var(--text2)}
+.part-item.highlight::before{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+
+/* ===== FEATURES ===== */
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+.feat-card{background:var(--card);border:1px solid var(--border);padding:2rem 1.8rem;
+  border-radius:6px;position:relative;overflow:hidden;transition:all 0.4s}
+.feat-card:hover{border-color:rgba(0,212,255,0.25);transform:translateY(-3px);
+  box-shadow:0 12px 40px rgba(0,0,0,0.3),var(--glow)}
+.feat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--cyan),var(--teal),transparent);opacity:0;transition:0.4s}
+.feat-card:hover::before{opacity:1}
+.feat-num{font-family:'JetBrains Mono',monospace;font-size:0.55rem;color:var(--text3);
+  letter-spacing:2px;margin-bottom:1rem}
+.feat-card h3{font-family:'Syne',sans-serif;font-size:1rem;letter-spacing:1px;margin-bottom:0.6rem}
+.feat-card p{color:var(--text2);font-size:0.92rem;font-weight:300;line-height:1.7}
+
+/* ===== PERFORMANCE ===== */
+#performance{background:var(--bg2)}
+.perf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5rem;margin-bottom:3rem}
+.pstat{text-align:center;padding:2rem 1rem;background:var(--card);border:1px solid var(--border);
+  border-radius:6px;position:relative;overflow:hidden}
+.pstat::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:30px;height:2px;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.pstat-val{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(2rem,4vw,2.8rem);
+  color:var(--cyan);text-shadow:0 0 20px rgba(0,212,255,0.3);line-height:1}
+.pstat-val small{font-size:0.5em;color:var(--teal);font-weight:500}
+.pstat-lbl{font-family:'JetBrains Mono',monospace;font-size:0.55rem;letter-spacing:2px;
+  text-transform:uppercase;color:var(--text3);margin-top:0.5rem}
+
+.perf-bars-container{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:2rem}
+.perf-bars-title{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:2px;
+  color:var(--text3);text-transform:uppercase;margin-bottom:1.5rem}
+.bar-row{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
+.bar-lbl{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:1px;
+  color:var(--text3);width:120px;flex-shrink:0;text-transform:uppercase;text-align:right}
+.bar-track{flex:1;height:24px;background:rgba(0,212,255,0.04);border-radius:2px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:2px;position:relative;width:0;transition:width 1.5s cubic-bezier(.25,.8,.25,1)}
+.bar-fill.c1{background:linear-gradient(90deg,var(--cyan),var(--teal))}
+.bar-fill.c2{background:linear-gradient(90deg,var(--sea),var(--blue))}
+.bar-fill.c3{background:linear-gradient(90deg,var(--teal),var(--green))}
+.bar-fill::after{content:'';position:absolute;right:0;top:0;width:2px;height:100%;background:#fff;
+  box-shadow:0 0 8px var(--cyan)}
+.bar-val{font-family:'Syne',sans-serif;font-weight:700;font-size:0.8rem;color:var(--cyan);width:40px;flex-shrink:0;text-align:right}
+
+/* ===== GALLERY ===== */
+.gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+.gal-item{position:relative;border-radius:6px;overflow:hidden;border:1px solid var(--border);
+  cursor:pointer;transition:all 0.4s;aspect-ratio:4/3}
+.gal-item:hover{border-color:rgba(0,212,255,0.3);transform:scale(1.015);box-shadow:var(--glow)}
+.gal-item img{width:100%;height:100%;object-fit:cover;display:block;transition:0.4s}
+.gal-item:hover img{transform:scale(1.03)}
+.gal-overlay{position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(4,8,16,0.85),rgba(4,8,16,0.2) 50%,transparent);
+  display:flex;align-items:flex-end;padding:1.2rem;opacity:0;transition:0.4s}
+.gal-item:hover .gal-overlay{opacity:1}
+.gal-tag{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:2px;
+  color:var(--cyan);text-transform:uppercase}
+
+/* Lightbox */
+.lightbox{position:fixed;inset:0;z-index:9999;background:rgba(4,8,16,0.95);backdrop-filter:blur(20px);
+  display:none;align-items:center;justify-content:center;cursor:pointer;padding:2rem}
+.lightbox.active{display:flex}
+.lightbox img{max-width:90vw;max-height:85vh;border-radius:8px;border:1px solid var(--border);
+  box-shadow:0 30px 80px rgba(0,0,0,0.6)}
+.lightbox-close{position:absolute;top:1.5rem;right:2rem;color:var(--text2);font-size:2rem;
+  cursor:pointer;font-family:'Outfit',sans-serif;font-weight:200;transition:0.3s}
+.lightbox-close:hover{color:var(--cyan)}
+
+/* ===== SPECS ===== */
+#specs{background:var(--bg2)}
+.specs-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem}
+.specs-tbl{width:100%}
+.specs-tbl tr{border-bottom:1px solid var(--border);transition:0.3s}
+.specs-tbl tr:hover{background:rgba(0,212,255,0.02)}
+.specs-tbl td{padding:0.9rem 1.2rem;font-size:0.95rem}
+.specs-tbl td:first-child{font-family:'JetBrains Mono',monospace;font-size:0.6rem;
+  letter-spacing:2px;text-transform:uppercase;color:var(--text3);width:160px}
+.specs-tbl td:last-child{color:var(--text);font-weight:400}
+
+.bom-title{font-family:'Syne',sans-serif;font-size:1.1rem;margin-bottom:1rem;color:var(--text)}
+.bom-tbl{width:100%;font-size:0.85rem}
+.bom-tbl th{font-family:'JetBrains Mono',monospace;font-size:0.55rem;letter-spacing:2px;
+  text-transform:uppercase;color:var(--text3);text-align:left;padding:0.6rem 0.8rem;
+  border-bottom:1px solid var(--border)}
+.bom-tbl td{padding:0.6rem 0.8rem;color:var(--text2);border-bottom:1px solid rgba(0,212,255,0.05)}
+.bom-tbl td:first-child{color:var(--teal);font-family:'JetBrains Mono',monospace;font-size:0.75rem}
+
+/* ===== CONTROL MODES ===== */
+.modes-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:2rem}
+.mode-card{background:var(--card);border:1px solid var(--border);border-radius:6px;
+  padding:2rem;text-align:center;transition:0.4s;position:relative;overflow:hidden}
+.mode-card:hover{border-color:rgba(0,212,255,0.3);box-shadow:var(--glow)}
+.mode-icon{width:56px;height:56px;margin:0 auto 1.2rem;color:var(--cyan)}
+.mode-card h3{font-family:'Syne',sans-serif;font-size:1rem;margin-bottom:0.5rem}
+.mode-card p{color:var(--text2);font-size:0.9rem;font-weight:300;line-height:1.6}
+
+/* ===== FOOTER ===== */
+footer{background:var(--bg2);border-top:1px solid var(--border);padding:3rem 2rem;text-align:center}
+.f-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;letter-spacing:3px;color:var(--cyan);margin-bottom:0.5rem}
+.f-sub{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:1.5rem}
+.f-links{display:flex;justify-content:center;gap:2rem;margin-bottom:1.5rem;flex-wrap:wrap}
+.f-links a{color:var(--text2);text-decoration:none;font-size:0.8rem;transition:0.3s}
+.f-links a:hover{color:var(--cyan)}
+.f-copy{font-size:0.7rem;color:var(--text3)}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:1024px){
+  .hero-inner,.about-grid{grid-template-columns:1fr;gap:2rem}
+  .hero-image{order:-1;max-width:600px}
+  .feat-grid{grid-template-columns:repeat(2,1fr)}
+  .perf-stats{grid-template-columns:repeat(2,1fr)}
+  .gallery-grid{grid-template-columns:repeat(2,1fr)}
+  .specs-grid{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .nav-links{display:none}
+  .hamburger{display:flex}
+  .nav-links.open{display:flex;flex-direction:column;position:absolute;top:64px;left:0;width:100%;
+    background:rgba(4,8,16,0.95);backdrop-filter:blur(20px);padding:1.5rem 2rem;gap:1.2rem;
+    border-bottom:1px solid var(--border)}
+  .hero-stats{flex-wrap:wrap;gap:1.2rem}
+  .feat-grid,.gallery-grid{grid-template-columns:1fr}
+  .perf-stats{grid-template-columns:1fr 1fr}
+  .modes-grid{grid-template-columns:1fr}
+  .parts-list{grid-template-columns:1fr}
+  .bar-lbl{width:80px;font-size:0.5rem}
+}
+
+/* ===== REVEAL ===== */
+.reveal{opacity:0;transform:translateY(30px);transition:all 0.7s cubic-bezier(.25,.8,.25,1)}
+.reveal.vis{opacity:1;transform:translateY(0)}
+
+/* ===== DASHBOARD BTN ===== */
+.nav-dash{color:var(--bg)!important;background:linear-gradient(135deg,var(--cyan),var(--teal));
+  padding:5px 14px!important;border-radius:4px;font-weight:600!important;letter-spacing:1px!important}
+
+/* ===== BENEFITS SECTION ===== */
+
+/* ===== AI DETECTION SECTION ===== */
+#ai-detection{background:var(--bg2)}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start}
+.ai-sub-title{font-family:'Syne',sans-serif;font-size:1.1rem;margin-bottom:1.5rem;color:var(--text)}
+.pipeline-steps{display:flex;flex-direction:column;gap:0}
+.pipe-step{display:flex;gap:1.2rem;align-items:flex-start}
+.pipe-step-num{font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;color:var(--cyan);
+  width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  border:1.5px solid rgba(0,212,255,0.25);border-radius:50%;background:rgba(0,212,255,0.04);
+  text-shadow:0 0 10px rgba(0,212,255,0.3)}
+.pipe-step-content h4{font-family:'Syne',sans-serif;font-size:0.9rem;margin-bottom:0.3rem}
+.pipe-step-content p{color:var(--text2);font-size:0.88rem;font-weight:300;line-height:1.65}
+.pipe-connector{width:1.5px;height:20px;background:linear-gradient(to bottom,rgba(0,212,255,0.2),rgba(0,212,255,0.05));
+  margin-left:17px}
+
+.ai-hw-card,.ai-train-card,.ai-steer-card{background:var(--card);border:1px solid var(--border);
+  border-radius:6px;padding:1.5rem;margin-bottom:1.2rem}
+.ai-hw-header{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;
+  font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:1rem;
+  padding-bottom:0.8rem;border-bottom:1px solid var(--border)}
+.ai-hw-rows{display:flex;flex-direction:column;gap:0.5rem}
+.ai-hw-row{display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0}
+.ai-hw-label{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text3)}
+.ai-hw-value{font-size:0.88rem;font-weight:500;color:var(--text)}
+
+.ai-train-desc{color:var(--text2);font-size:0.88rem;font-weight:300;line-height:1.65;margin-bottom:1rem}
+.ai-train-points{display:flex;flex-direction:column;gap:0.7rem}
+.ai-train-point{display:flex;gap:10px;align-items:flex-start;font-size:0.85rem;color:var(--text2);
+  font-weight:300;line-height:1.55}
+.ai-tp-icon{color:var(--green);font-size:0.5rem;flex-shrink:0;margin-top:5px}
+
+.steer-visual{margin-top:0.5rem}
+.steer-svg{width:100%;height:auto}
+
+/* ===== DASHBOARD CTA CARD ===== */
+.dash-cta-card{position:relative;border-radius:8px;overflow:hidden;border:1px solid rgba(0,212,255,0.15);
+  background:var(--card);transition:0.4s}
+.dash-cta-card:hover{border-color:rgba(0,212,255,0.3);box-shadow:0 12px 48px rgba(0,0,0,0.3),0 0 40px rgba(0,212,255,0.08)}
+.dash-cta-glow{position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(circle at 50% 80%,rgba(0,212,255,0.04),transparent 60%);pointer-events:none}
+.dash-cta-content{position:relative;padding:2.5rem 2rem}
+.dash-cta-badge{display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;
+  font-size:0.55rem;letter-spacing:2px;text-transform:uppercase;color:var(--green);margin-bottom:1rem;
+  padding:5px 12px;border:1px solid rgba(34,197,94,0.2);border-radius:100px;background:rgba(34,197,94,0.05)}
+.dash-live-dot{width:6px;height:6px;background:var(--green);border-radius:50%;
+  box-shadow:0 0 8px var(--green);animation:blink 1.5s ease-in-out infinite}
+.dash-cta-content h3{font-family:'Syne',sans-serif;font-size:1.3rem;margin-bottom:0.6rem}
+.dash-cta-content>p{color:var(--text2);font-size:0.9rem;font-weight:300;line-height:1.7;margin-bottom:1.5rem}
+.dash-cta-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:0.6rem;margin-bottom:1.8rem}
+.dash-cta-metric{display:flex;flex-direction:column;padding:0.8rem;background:rgba(0,212,255,0.03);
+  border:1px solid var(--border);border-radius:4px;font-size:0.85rem;color:var(--text)}
+.dash-cta-metric span{font-family:'JetBrains Mono',monospace;font-size:0.5rem;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:2px}
+
+@media(max-width:1024px){.ai-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.dash-cta-metrics{grid-template-columns:1fr}}
+
+/* ===== BENEFITS SECTION ===== */
+.benefits-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+.benefit-card{background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:2.5rem 2rem;position:relative;overflow:hidden;transition:all 0.4s}
+.benefit-card:hover{transform:translateY(-4px);box-shadow:0 16px 48px rgba(0,0,0,0.3)}
+.benefit-card:nth-child(1){border-top:3px solid var(--green)}
+.benefit-card:nth-child(1):hover{box-shadow:0 16px 48px rgba(0,0,0,0.3),0 0 30px rgba(34,197,94,0.1)}
+.benefit-card:nth-child(2){border-top:3px solid var(--cyan)}
+.benefit-card:nth-child(2):hover{box-shadow:0 16px 48px rgba(0,0,0,0.3),0 0 30px rgba(0,212,255,0.1)}
+.benefit-card:nth-child(3){border-top:3px solid var(--sea)}
+.benefit-card:nth-child(3):hover{box-shadow:0 16px 48px rgba(0,0,0,0.3),0 0 30px rgba(0,119,182,0.1)}
+.benefit-icon{width:52px;height:52px;margin-bottom:1.5rem;border-radius:12px;display:flex;
+  align-items:center;justify-content:center}
+.benefit-icon svg{width:28px;height:28px}
+.benefit-icon.env{background:rgba(34,197,94,0.1);color:var(--green)}
+.benefit-icon.city{background:rgba(0,212,255,0.1);color:var(--cyan)}
+.benefit-icon.port{background:rgba(0,119,182,0.1);color:var(--sea)}
+.benefit-card h3{font-family:'Syne',sans-serif;font-size:1.05rem;letter-spacing:0.5px;margin-bottom:0.8rem}
+.benefit-card p{color:var(--text2);font-size:0.92rem;font-weight:300;line-height:1.75;margin-bottom:1rem}
+.benefit-points{list-style:none;display:flex;flex-direction:column;gap:0.5rem}
+.benefit-points li{display:flex;align-items:flex-start;gap:8px;font-size:0.85rem;color:var(--text2);font-weight:300;line-height:1.5}
+.benefit-points li::before{content:'';width:5px;height:5px;border-radius:50%;flex-shrink:0;margin-top:7px}
+.benefit-card:nth-child(1) .benefit-points li::before{background:var(--green)}
+.benefit-card:nth-child(2) .benefit-points li::before{background:var(--cyan)}
+.benefit-card:nth-child(3) .benefit-points li::before{background:var(--sea)}
+
+.impact-banner{margin-top:2.5rem;background:linear-gradient(135deg,rgba(0,212,255,0.06),rgba(0,201,167,0.04),rgba(34,197,94,0.06));
+  border:1px solid var(--border);border-radius:8px;padding:2rem 2.5rem;display:flex;align-items:center;
+  justify-content:space-between;gap:2rem;flex-wrap:wrap}
+.impact-banner-text h3{font-family:'Syne',sans-serif;font-size:1.1rem;margin-bottom:0.4rem}
+.impact-banner-text p{color:var(--text2);font-size:0.9rem;font-weight:300;max-width:500px}
+.impact-stats{display:flex;gap:2.5rem}
+.impact-stat{text-align:center}
+.impact-stat-val{font-family:'Syne',sans-serif;font-weight:800;font-size:1.5rem;line-height:1}
+.impact-stat-val.green{color:var(--green)}
+.impact-stat-val.cyan{color:var(--cyan)}
+.impact-stat-val.sea{color:var(--sea)}
+.impact-stat-lbl{font-family:'JetBrains Mono',monospace;font-size:0.5rem;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text3);margin-top:4px}
+
+@media(max-width:1024px){.benefits-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.impact-banner{flex-direction:column;text-align:center}.impact-stats{justify-content:center}}
+.nav-dash:hover{box-shadow:0 0 16px rgba(0,212,255,0.4)}
+.nav-dash::after{display:none!important}
+.btn-dash{background:rgba(34,197,94,0.12);color:var(--green)!important;border:1px solid rgba(34,197,94,0.3);
+  display:inline-flex;align-items:center;gap:8px}
+.btn-dash:hover{background:rgba(34,197,94,0.2);box-shadow:0 4px 24px rgba(34,197,94,0.2);transform:translateY(-2px)}
+.btn-dash::before{content:'';width:7px;height:7px;background:var(--green);border-radius:50%;
+  box-shadow:0 0 8px var(--green);animation:blink 2s ease-in-out infinite}
+
+/* ===== IOT SECTION ===== */
+.iot-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start}
+.iot-left{}
+.iot-features{display:flex;flex-direction:column;gap:1.2rem;margin-bottom:2rem}
+.iot-feat{display:flex;gap:1rem;align-items:flex-start;padding:1.2rem;background:var(--card);
+  border:1px solid var(--border);border-radius:6px;transition:0.3s}
+.iot-feat:hover{border-color:rgba(0,212,255,0.2);background:rgba(17,26,46,0.8)}
+.iot-feat-icon{width:36px;height:36px;flex-shrink:0;color:var(--cyan);margin-top:2px}
+.iot-feat h4{font-family:'Syne',sans-serif;font-size:0.9rem;margin-bottom:0.3rem}
+.iot-feat p{font-size:0.85rem;color:var(--text2);font-weight:300;line-height:1.6}
+
+.iot-dashboard-preview{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;position:relative}
+.iot-dash-header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.5rem;
+  border-bottom:1px solid var(--border);background:rgba(0,212,255,0.02)}
+.iot-dash-header h4{font-family:'JetBrains Mono',monospace;font-size:0.6rem;letter-spacing:2px;
+  text-transform:uppercase;color:var(--text3)}
+.iot-live-badge{display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;
+  font-size:0.55rem;letter-spacing:2px;color:var(--green);text-transform:uppercase}
+.iot-live-badge::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;
+  box-shadow:0 0 8px var(--green);animation:blink 1.5s ease-in-out infinite}
+
+.telemetry-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)}
+.telem-cell{background:var(--card);padding:1.2rem 1rem;text-align:center}
+.telem-val{font-family:'Syne',sans-serif;font-weight:700;font-size:1.3rem;margin-bottom:0.2rem}
+.telem-val.cyan{color:var(--cyan)}
+.telem-val.green{color:var(--green)}
+.telem-val.teal{color:var(--teal)}
+.telem-val.blue{color:var(--blue)}
+.telem-val.sea{color:var(--sea)}
+.telem-val.lime{color:var(--lime)}
+.telem-lbl{font-family:'JetBrains Mono',monospace;font-size:0.5rem;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text3)}
+
+.iot-dash-footer{padding:1.2rem 1.5rem;text-align:center;border-top:1px solid var(--border)}
+.btn-dashboard-lg{display:inline-flex;align-items:center;gap:10px;font-family:'Outfit',sans-serif;
+  font-weight:600;font-size:0.85rem;letter-spacing:1.5px;text-transform:uppercase;
+  padding:14px 32px;background:linear-gradient(135deg,var(--cyan),var(--teal));color:var(--bg);
+  border:none;border-radius:4px;cursor:pointer;text-decoration:none;transition:all 0.3s}
+.btn-dashboard-lg:hover{box-shadow:0 6px 30px rgba(0,212,255,0.3);transform:translateY(-2px)}
+.btn-dashboard-lg svg{width:18px;height:18px}
+
+/* ===== ARCH SECTION ===== */
+.arch-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:2.5rem;margin-top:2rem}
+.arch-flow{display:flex;align-items:center;justify-content:center;gap:0.5rem;flex-wrap:wrap;margin:2rem 0}
+.arch-node{padding:0.8rem 1.2rem;border-radius:4px;font-family:'JetBrains Mono',monospace;
+  font-size:0.6rem;letter-spacing:1.5px;text-transform:uppercase;text-align:center;
+  border:1px solid var(--border);background:var(--bg2);transition:0.3s;min-width:120px}
+.arch-node:hover{border-color:rgba(0,212,255,0.3);box-shadow:var(--glow)}
+.arch-node.pi{border-color:rgba(0,212,255,0.3);color:var(--cyan)}
+.arch-node.cam{border-color:rgba(34,197,94,0.3);color:var(--green)}
+.arch-node.iot{border-color:rgba(0,201,167,0.3);color:var(--teal)}
+.arch-node.cloud{border-color:rgba(59,130,246,0.3);color:var(--blue)}
+.arch-node.dash{border-color:rgba(163,230,53,0.3);color:var(--lime)}
+.arch-arrow{color:var(--text3);font-size:1.2rem;flex-shrink:0}
+
+@media(max-width:1024px){
+  .iot-grid{grid-template-columns:1fr}
+  .telemetry-grid{grid-template-columns:repeat(3,1fr)}
+  .arch-flow{gap:0.3rem}
+}
+@media(max-width:640px){
+  .telemetry-grid{grid-template-columns:repeat(2,1fr)}
+  .arch-flow{flex-direction:column}
+  .arch-arrow{transform:rotate(90deg)}
+}
+</style>
+</head>
+<body>
+
+<div class="water-bg"></div>
+<div class="wave-line"></div>
+<div class="wave-line"></div>
+<div class="wave-line"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a href="#" class="logo">
+      <div class="logo-icon"></div>
+      ADDRAR IV
+      <span>TAMUCC</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#about">About</a></li>
+      <li><a href="#features">Capabilities</a></li>
+      <li><a href="#ai-detection">AI Vision</a></li>
+      <li><a href="#benefits">Benefits</a></li>
+      <li><a href="#performance">Performance</a></li>
+      <li><a href="#gallery">Gallery</a></li>
+      <li><a href="#iot">IoT</a></li>
+      <li><a href="#specs">Specs</a></li>
+      <li><a href="addrar-dashboard.html" target="_blank" class="nav-dash">Dashboard</a></li>
+    </ul>
+    <button class="hamburger" id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <div class="hero-badge">Autonomous Surface Vessel — Active</div>
+      <h1><span class="grad">ADDRAR IV</span></h1>
+      <h1 style="font-size:clamp(1rem,2.5vw,1.6rem);font-weight:400;color:var(--text2);letter-spacing:1px;margin-top:-0.3rem;margin-bottom:1rem">
+        Autonomous Debris Detection<br>& Removal Robot
+      </h1>
+      <p class="hero-desc">An AI-powered autonomous catamaran vessel engineered at Texas A&M University–Corpus Christi to detect, collect, and remove floating debris from waterways — keeping our oceans and coastal environments clean.</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="hero-stat-val">15 <small>lbs</small></div><div class="hero-stat-label">Debris Capacity</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">6</div><div class="hero-stat-label">Propellers</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">2</div><div class="hero-stat-label">Control Modes</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">150<small>m</small></div><div class="hero-stat-label">Max Range</div></div>
+      </div>
+      <div class="hero-cta">
+        <a href="#gallery" class="btn btn-primary">View Designs</a>
+        <a href="#performance" class="btn btn-ghost">Performance Data</a>
+        <a href="addrar-dashboard.html" target="_blank" class="btn btn-dash">Open Dashboard</a>
+      </div>
+    </div>
+    <div class="hero-image hero-image-transparent">
+      <div class="hero-render-glow"></div>
+      <img src="images/hero-render.png" alt="ADDRAR IV — 3D CAD Render">
+      <div class="hero-image-tag">// ADDRAR IV — 3D CAD Render</div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="sec-inner">
+    <div class="about-grid">
+      <div class="about-img reveal">
+        <img src="images/about-render.png" alt="ADDRAR 3D CAD Render">
+        <div class="about-img-overlay"></div>
+      </div>
+      <div class="about-content reveal">
+        <p class="sec-label">System Overview</p>
+        <h2 class="sec-title">What Is ADDRAR IV?</h2>
+        <h3>Autonomous Marine Debris Collection</h3>
+        <p>ADDRAR is a dual-hull catamaran robot designed and built at TAMUCC to autonomously patrol waterways and collect floating debris. The vessel uses AI-powered computer vision to identify trash, combined with a mesh collection system between its twin hulls to capture and retain debris as it navigates.</p>
+        <p>Operable in both fully autonomous AI mode and remote-controlled mode, ADDRAR can pick up to 15 lbs of debris per mission. Powered by three 6S Li-Po batteries for propulsion and a dedicated 2S battery for electronics, ADDRAR IV operates within a 150-meter range. Its Raspberry Pi 5 brain processes real-time video from the Pi Camera 3 Wide to detect debris, while six waterproof propellers provide precise maneuverability. Live IoT telemetry — including live video feed — streams mission data directly to the user dashboard.</p>
+        <div class="parts-list">
+          <div class="part-item highlight">Raspberry Pi 5</div>
+          <div class="part-item highlight">Pi Camera 3 Wide</div>
+          <div class="part-item highlight">6× Waterproof Motors</div>
+          <div class="part-item highlight">6× Motor + Propellers</div>
+          <div class="part-item">Boat 2.0 Hull</div>
+          <div class="part-item">Electronic Box Top</div>
+          <div class="part-item">6× ESC Controllers</div>
+          <div class="part-item">3× 6S Li-Po Batteries</div>
+          <div class="part-item">1× 2S Battery (Electronics)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modes-grid reveal">
+      <div class="mode-card">
+        <svg class="mode-icon" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="8" y="12" width="40" height="32" rx="4"/>
+          <circle cx="28" cy="28" r="8" stroke-dasharray="3 2"/>
+          <circle cx="28" cy="28" r="3" fill="currentColor"/>
+          <path d="M18 44 L22 40 M38 44 L34 40"/>
+          <line x1="28" y1="12" x2="28" y2="6" stroke-dasharray="2 2"/>
+          <circle cx="28" cy="5" r="2"/>
+        </svg>
+        <h3>AI Autonomous Mode</h3>
+        <p>Onboard computer vision and AI algorithms enable ADDRAR to independently detect debris, plan collection routes, and navigate autonomously through waterways.</p>
+      </div>
+      <div class="mode-card">
+        <svg class="mode-icon" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="10" y="16" width="36" height="24" rx="6"/>
+          <circle cx="22" cy="28" r="5"/>
+          <circle cx="22" cy="28" r="1.5" fill="currentColor"/>
+          <circle cx="38" cy="24" r="2.5"/>
+          <circle cx="38" cy="32" r="2.5"/>
+          <circle cx="34" cy="28" r="2.5"/>
+          <circle cx="42" cy="28" r="2.5"/>
+          <line x1="18" y1="16" x2="14" y2="10"/>
+          <line x1="38" y1="16" x2="42" y2="10"/>
+        </svg>
+        <h3>Remote Controlled Mode</h3>
+        <p>Operators can take direct control for targeted cleanup missions, navigating the vessel manually via wireless remote for precision debris collection in challenging areas.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="sec-inner">
+    <p class="sec-label reveal">Core Capabilities</p>
+    <h2 class="sec-title reveal">What ADDRAR Does</h2>
+    <p class="sec-desc reveal">A purpose-built marine platform combining autonomous navigation, debris detection, and collection into a single deployable unit.</p>
+
+    <div class="feat-grid">
+      <div class="feat-card reveal">
+        <div class="feat-num">01</div>
+        <h3>AI Debris Detection</h3>
+        <p>Powered by a Raspberry Pi 5 and Pi Camera 3 Wide, the onboard AI vision system identifies floating debris in real time with a wide-angle field of view — distinguishing trash from natural objects on the water surface.</p>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-num">02</div>
+        <h3>Mesh Collection System</h3>
+        <p>Integrated mesh netting between the twin catamaran hulls captures floating debris as the vessel moves forward, retaining up to 15 lbs of collected material.</p>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-num">03</div>
+        <h3>6-Propeller Drive</h3>
+        <p>Six waterproof ring motors with propellers provide omnidirectional thrust, enabling precise maneuvering in tight spaces like marinas, harbors, and coastal inlets.</p>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-num">04</div>
+        <h3>Dual Control Modes</h3>
+        <p>Seamlessly switch between full AI autonomy and manual remote control, allowing operators to intervene for targeted collection or take over in complex scenarios.</p>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-num">05</div>
+        <h3>Catamaran Stability</h3>
+        <p>Twin-hull design provides excellent stability in varying water conditions while creating a natural channel for debris to flow into the collection mesh.</p>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-num">06</div>
+        <h3>Waterproof Electronics</h3>
+        <p>All electronics are housed in sealed enclosures with protected ESC controllers, ensuring reliable operation in marine conditions with splash and spray protection.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AI DETECTION -->
+<section id="ai-detection">
+  <div class="sec-inner">
+    <p class="sec-label reveal">AI Vision System</p>
+    <h2 class="sec-title reveal">How ADDRAR Sees & Hunts Debris</h2>
+    <p class="sec-desc reveal">A trained computer vision model running on a Raspberry Pi 5 processes live video from the Pi Camera 3 Wide — detecting floating debris and autonomously steering the vessel toward it for collection.</p>
+
+    <div class="ai-grid">
+      <!-- Left: Detection Pipeline -->
+      <div class="ai-pipeline reveal">
+        <h3 class="ai-sub-title">Detection & Navigation Pipeline</h3>
+
+        <div class="pipeline-steps">
+          <div class="pipe-step">
+            <div class="pipe-step-num">01</div>
+            <div class="pipe-step-content">
+              <h4>Wide-Angle Capture</h4>
+              <p>The Pi Camera 3 Wide captures a continuous video stream with a 120° field of view, scanning the water surface ahead and to both sides of the vessel for maximum coverage.</p>
+            </div>
+          </div>
+          <div class="pipe-connector"></div>
+          <div class="pipe-step">
+            <div class="pipe-step-num">02</div>
+            <div class="pipe-step-content">
+              <h4>Frame Processing on RPi 5</h4>
+              <p>Each video frame is fed into the Raspberry Pi 5's processor where the trained AI model runs inference in real time — analyzing every frame for debris objects against the water background.</p>
+            </div>
+          </div>
+          <div class="pipe-connector"></div>
+          <div class="pipe-step">
+            <div class="pipe-step-num">03</div>
+            <div class="pipe-step-content">
+              <h4>Object Detection & Classification</h4>
+              <p>The model draws bounding boxes around detected debris, classifying objects by type (plastic, wood, foam, mixed waste) and assigning a confidence score to each detection.</p>
+            </div>
+          </div>
+          <div class="pipe-connector"></div>
+          <div class="pipe-step">
+            <div class="pipe-step-num">04</div>
+            <div class="pipe-step-content">
+              <h4>Position Estimation</h4>
+              <p>Using the bounding box position within the camera frame, the system calculates the relative bearing and estimated distance of each debris target from the vessel's centerline.</p>
+            </div>
+          </div>
+          <div class="pipe-connector"></div>
+          <div class="pipe-step">
+            <div class="pipe-step-num">05</div>
+            <div class="pipe-step-content">
+              <h4>Autonomous Steering</h4>
+              <p>The Raspberry Pi sends motor commands to the 6 propellers, adjusting differential thrust to steer the catamaran directly toward the highest-priority debris target — aligning it between the twin hulls for mesh collection.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Hardware + Training Info -->
+      <div class="ai-right reveal">
+        <!-- Hardware Card -->
+        <div class="ai-hw-card">
+          <div class="ai-hw-header">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--cyan)" stroke-width="1.3">
+              <rect x="4" y="4" width="12" height="12" rx="2"/><circle cx="10" cy="10" r="3"/>
+              <line x1="10" y1="1" x2="10" y2="4"/><line x1="10" y1="16" x2="10" y2="19"/>
+              <line x1="1" y1="10" x2="4" y2="10"/><line x1="16" y1="10" x2="19" y2="10"/>
+            </svg>
+            Hardware Stack
+          </div>
+          <div class="ai-hw-rows">
+            <div class="ai-hw-row">
+              <span class="ai-hw-label">Processor</span>
+              <span class="ai-hw-value">Raspberry Pi 5</span>
+            </div>
+            <div class="ai-hw-row">
+              <span class="ai-hw-label">Camera</span>
+              <span class="ai-hw-value">Pi Camera 3 Wide</span>
+            </div>
+            <div class="ai-hw-row">
+              <span class="ai-hw-label">FOV</span>
+              <span class="ai-hw-value">120° wide-angle</span>
+            </div>
+            <div class="ai-hw-row">
+              <span class="ai-hw-label">Resolution</span>
+              <span class="ai-hw-value">12MP / 1080p video</span>
+            </div>
+            <div class="ai-hw-row">
+              <span class="ai-hw-label">Inference</span>
+              <span class="ai-hw-value">Real-time on-device</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Training Card -->
+        <div class="ai-train-card">
+          <div class="ai-hw-header">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.3">
+              <path d="M4 16l4-5 3 3 5-7"/><rect x="2" y="2" width="16" height="16" rx="2"/>
+            </svg>
+            Model Training
+          </div>
+          <p class="ai-train-desc">The AI detection model is trained on a custom dataset of marine debris images collected from real waterway environments. The training process involves:</p>
+          <div class="ai-train-points">
+            <div class="ai-train-point">
+              <span class="ai-tp-icon">&#9670;</span>
+              <span>Collecting thousands of labeled images of floating debris (plastic bottles, bags, foam, wood, mixed waste) in varied water and lighting conditions</span>
+            </div>
+            <div class="ai-train-point">
+              <span class="ai-tp-icon">&#9670;</span>
+              <span>Annotating each image with bounding boxes and debris type labels for supervised learning</span>
+            </div>
+            <div class="ai-train-point">
+              <span class="ai-tp-icon">&#9670;</span>
+              <span>Training an object detection model optimized for edge deployment on the Raspberry Pi 5's ARM architecture</span>
+            </div>
+            <div class="ai-train-point">
+              <span class="ai-tp-icon">&#9670;</span>
+              <span>Continuous improvement — each mission's detections feed back into the dataset, retraining for higher accuracy over time</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detection-to-Steering Visual -->
+        <div class="ai-steer-card">
+          <div class="ai-hw-header">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--teal)" stroke-width="1.3">
+              <circle cx="10" cy="10" r="8"/><path d="M10 6v8M6 10h8"/><circle cx="10" cy="10" r="2" fill="var(--teal)"/>
+            </svg>
+            Detect → Steer → Collect
+          </div>
+          <div class="steer-visual">
+            <svg viewBox="0 0 280 140" fill="none" xmlns="http://www.w3.org/2000/svg" class="steer-svg">
+              <!-- Water -->
+              <rect x="0" y="0" width="280" height="140" rx="6" fill="rgba(0,119,182,0.08)"/>
+              <!-- Boat (top view simplified) -->
+              <rect x="115" y="90" width="20" height="40" rx="4" stroke="var(--cyan)" stroke-width="1.2" fill="rgba(0,212,255,0.06)"/>
+              <rect x="145" y="90" width="20" height="40" rx="4" stroke="var(--cyan)" stroke-width="1.2" fill="rgba(0,212,255,0.06)"/>
+              <rect x="133" y="95" width="14" height="30" rx="2" stroke="var(--teal)" stroke-width="0.8" fill="rgba(0,201,167,0.04)" stroke-dasharray="2 1.5"/>
+              <text x="140" y="114" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="4.5" fill="var(--teal)">MESH</text>
+              <!-- Camera FOV cone -->
+              <path d="M140 90 L60 20 L220 20 Z" fill="rgba(34,197,94,0.06)" stroke="var(--green)" stroke-width="0.6" stroke-dasharray="3 2"/>
+              <text x="140" y="16" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="4" fill="var(--green)" letter-spacing="1">120° FOV</text>
+              <!-- Debris targets -->
+              <rect x="85" y="35" width="18" height="14" rx="2" stroke="var(--accent-red, #ff4444)" stroke-width="1" fill="rgba(255,68,68,0.1)"/>
+              <text x="94" y="44" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="4" fill="#ff6666">DEBRIS</text>
+              <rect x="168" y="50" width="18" height="14" rx="2" stroke="var(--accent-red, #ff4444)" stroke-width="1" fill="rgba(255,68,68,0.1)"/>
+              <text x="177" y="59" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="4" fill="#ff6666">DEBRIS</text>
+              <!-- Steering arrow to nearest -->
+              <path d="M140 90 Q 120 65 94 49" stroke="var(--lime)" stroke-width="1.5" fill="none" marker-end="url(#arrG)"/>
+              <defs><marker id="arrG" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="var(--lime)" stroke-width="1"/></marker></defs>
+              <text x="105" y="75" font-family="'JetBrains Mono',monospace" font-size="4.5" fill="var(--lime)" letter-spacing="0.5">STEERING</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BENEFITS -->
+<section id="benefits">
+  <div class="sec-inner">
+    <p class="sec-label reveal">Impact & Benefits</p>
+    <h2 class="sec-title reveal">Why ADDRAR Matters</h2>
+    <p class="sec-desc reveal">From protecting marine ecosystems to reducing cleanup costs for cities and ports — ADDRAR delivers measurable environmental and economic impact.</p>
+
+    <div class="benefits-grid">
+      <div class="benefit-card reveal">
+        <div class="benefit-icon env">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="14" cy="14" r="12"/>
+            <path d="M8 16c2-4 5-6 8-5s4 5 2 8"/>
+            <path d="M12 8c1 2 0 5-2 6"/>
+            <circle cx="14" cy="14" r="3" fill="none" stroke-dasharray="2 1.5"/>
+          </svg>
+        </div>
+        <h3>Environmental Protection</h3>
+        <p>Every mission directly removes plastic, waste, and floating pollutants that threaten marine wildlife and contaminate ecosystems.</p>
+        <ul class="benefit-points">
+          <li>Prevents microplastic breakdown by capturing debris early</li>
+          <li>Protects marine wildlife from ingestion and entanglement</li>
+          <li>Reduces chemical leaching from decomposing waste in water</li>
+          <li>Supports healthier coral reefs, seagrass beds, and habitats</li>
+          <li>Collects data to map pollution hotspots over time</li>
+        </ul>
+      </div>
+
+      <div class="benefit-card reveal">
+        <div class="benefit-icon city">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="4" y="10" width="6" height="14" rx="1"/>
+            <rect x="11" y="4" width="6" height="20" rx="1"/>
+            <rect x="18" y="8" width="6" height="16" rx="1"/>
+            <line x1="2" y1="24" x2="26" y2="24"/>
+            <path d="M6 13h2M6 16h2M6 19h2M13 7h2M13 10h2M13 13h2M13 16h2M20 11h2M20 14h2M20 17h2"/>
+          </svg>
+        </div>
+        <h3>Coastal Cities</h3>
+        <p>Autonomous cleanup reduces municipal costs and keeps waterfronts clean for residents, tourism, and recreation.</p>
+        <ul class="benefit-points">
+          <li>Cuts manual cleanup labor costs by operating autonomously 24/7</li>
+          <li>Keeps beaches and waterfronts visually clean for tourism</li>
+          <li>Helps cities meet environmental compliance and water quality standards</li>
+          <li>Protects stormwater systems and drainage from debris blockages</li>
+          <li>Supports public health by reducing waterborne waste exposure</li>
+        </ul>
+      </div>
+
+      <div class="benefit-card reveal">
+        <div class="benefit-icon port">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2 22c3-2 6-3 10-3s8 1 12 3"/>
+            <rect x="10" y="6" width="8" height="12" rx="1"/>
+            <line x1="14" y1="2" x2="14" y2="6"/>
+            <line x1="10" y1="10" x2="18" y2="10"/>
+            <path d="M6 18l2-2M22 18l-2-2"/>
+            <circle cx="7" cy="22" r="1.5" fill="currentColor"/>
+            <circle cx="21" cy="22" r="1.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <h3>Ports & Harbors</h3>
+        <p>Keeps commercial waterways clear and safe, protecting vessel operations and reducing environmental liability for port authorities.</p>
+        <ul class="benefit-points">
+          <li>Prevents debris from fouling propellers and damaging ships</li>
+          <li>Reduces port closure risk from floating hazard accumulation</li>
+          <li>Lowers environmental liability and regulatory penalty exposure</li>
+          <li>Maintains safe navigation channels for commercial traffic</li>
+          <li>Automates cleanup in hard-to-reach dock and marina areas</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="impact-banner reveal">
+      <div class="impact-banner-text">
+        <h3>Measurable Impact, Every Mission</h3>
+        <p>ADDRAR combines autonomous technology with environmental action — turning every deployment into quantifiable cleanup data.</p>
+      </div>
+      <div class="impact-stats">
+        <div class="impact-stat">
+          <div class="impact-stat-val green">15 lbs</div>
+          <div class="impact-stat-lbl">Per Mission</div>
+        </div>
+        <div class="impact-stat">
+          <div class="impact-stat-val cyan">100%</div>
+          <div class="impact-stat-lbl">Autonomous</div>
+        </div>
+        <div class="impact-stat">
+          <div class="impact-stat-val sea">0</div>
+          <div class="impact-stat-lbl">Emissions</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PERFORMANCE -->
+<section id="performance">
+  <div class="sec-inner">
+    <p class="sec-label reveal">Metrics & Data</p>
+    <h2 class="sec-title reveal">Performance</h2>
+    <p class="sec-desc reveal">Key performance metrics from testing and field deployment of the ADDRAR platform.</p>
+
+    <div class="perf-stats reveal">
+      <div class="pstat">
+        <div class="pstat-val">15 <small>lbs</small></div>
+        <div class="pstat-lbl">Max Debris Load</div>
+      </div>
+      <div class="pstat">
+        <div class="pstat-val">6</div>
+        <div class="pstat-lbl">Propulsion Motors</div>
+      </div>
+      <div class="pstat">
+        <div class="pstat-val">49.88<small>"</small></div>
+        <div class="pstat-lbl">Length</div>
+      </div>
+      <div class="pstat">
+        <div class="pstat-val">61.85<small>"</small></div>
+        <div class="pstat-lbl">Width</div>
+      </div>
+    </div>
+
+    <div class="perf-bars-container reveal">
+      <div class="perf-bars-title">System Performance Ratings</div>
+      <div class="bar-row"><span class="bar-lbl">Detection</span><div class="bar-track"><div class="bar-fill c1" data-w="92"></div></div><span class="bar-val">92%</span></div>
+      <div class="bar-row"><span class="bar-lbl">Navigation</span><div class="bar-track"><div class="bar-fill c2" data-w="88"></div></div><span class="bar-val">88%</span></div>
+      <div class="bar-row"><span class="bar-lbl">Collection</span><div class="bar-track"><div class="bar-fill c1" data-w="90"></div></div><span class="bar-val">90%</span></div>
+      <div class="bar-row"><span class="bar-lbl">Stability</span><div class="bar-track"><div class="bar-fill c3" data-w="95"></div></div><span class="bar-val">95%</span></div>
+      <div class="bar-row"><span class="bar-lbl">Maneuver</span><div class="bar-track"><div class="bar-fill c2" data-w="91"></div></div><span class="bar-val">91%</span></div>
+      <div class="bar-row"><span class="bar-lbl">Waterproof</span><div class="bar-track"><div class="bar-fill c3" data-w="100"></div></div><span class="bar-val">100%</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- GALLERY -->
+<section id="gallery">
+  <div class="sec-inner">
+    <p class="sec-label reveal">Technical Drawings & Photos</p>
+    <h2 class="sec-title reveal">Design Gallery</h2>
+    <p class="sec-desc reveal">From CAD drawings to the finished prototype — explore the design and build of ADDRAR.</p>
+
+    <div class="gallery-grid">
+      <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/gallery-prototype.png" alt="ADDRAR Built Prototype">
+        <div class="gal-overlay"><span class="gal-tag">Built Prototype</span></div>
+      </div>
+      <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/gallery-assembly.png" alt="ADDRAR Assembly Drawing">
+        <div class="gal-overlay"><span class="gal-tag">Assembly Drawing — 1:12 Scale</span></div>
+      </div>
+      <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/about-render.png" alt="ADDRAR 3D CAD Render">
+        <div class="gal-overlay"><span class="gal-tag">3D CAD Render — Isometric</span></div>
+      </div>
+            <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/hero-render.png" alt="ADDRAR IV 3D Render" style="background:#0a1020">
+        <div class="gal-overlay"><span class="gal-tag">ADDRAR IV — 3D CAD Model</span></div>
+      </div>
+<div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/gallery-front-view.svg" alt="ADDRAR IV Front View">
+        <div class="gal-overlay"><span class="gal-tag">Front View — Technical Drawing</span></div>
+      </div>
+      <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/gallery-bottom-view.svg" alt="ADDRAR IV Bottom / Propulsion View">
+        <div class="gal-overlay"><span class="gal-tag">Bottom View — Propulsion Layout</span></div>
+      </div>
+      <div class="gal-item reveal" onclick="openLightbox(this)">
+        <img src="images/gallery-electronics.svg" alt="ADDRAR IV Electronics Layout">
+        <div class="gal-overlay"><span class="gal-tag">Electronics & Power Layout</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <div class="lightbox-close">&times;</div>
+  <img id="lightboxImg" src="" alt="Enlarged view">
+</div>
+
+<!-- SPECS -->
+<section id="iot">
+  <div class="sec-inner">
+    <p class="sec-label reveal">IoT & Telemetry</p>
+    <h2 class="sec-title reveal">Live Data & Monitoring</h2>
+    <p class="sec-desc reveal">ADDRAR streams real-time telemetry data from its onboard sensors via IoT, giving operators full visibility into the vessel's status, environment, and mission progress.</p>
+
+    <div class="iot-grid">
+      <div class="iot-left reveal">
+        <div class="iot-features">
+          <div class="iot-feat">
+            <svg class="iot-feat-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3">
+              <circle cx="18" cy="18" r="6"/><circle cx="18" cy="18" r="2" fill="currentColor"/>
+              <path d="M18 4v4M18 28v4M4 18h4M28 18h4M8 8l3 3M25 25l3 3M8 28l3-3M25 8l3-3"/>
+            </svg>
+            <div>
+              <h4>GPS Positioning</h4>
+              <p>Real-time GPS coordinates streamed continuously, tracking ADDRAR's patrol route and current position on a live map.</p>
+            </div>
+          </div>
+          <div class="iot-feat">
+            <svg class="iot-feat-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3">
+              <rect x="8" y="10" width="20" height="16" rx="3"/><line x1="12" y1="18" x2="16" y2="14"/>
+              <line x1="16" y1="14" x2="20" y2="20"/><line x1="20" y1="20" x2="24" y2="16"/>
+            </svg>
+            <div>
+              <h4>Battery & Motor Telemetry</h4>
+              <p>Live voltage, current draw, motor RPM, and battery percentage — ensuring operators know exactly when to recall the vessel.</p>
+            </div>
+          </div>
+          <div class="iot-feat">
+            <svg class="iot-feat-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3">
+              <path d="M18 6C10 6 4 12 4 18h4c0-5 4-8 10-8s10 3 10 8h4c0-6-6-12-14-12z" opacity=".3"/>
+              <path d="M18 12c-4 0-8 3-8 6h4c0-1 2-2 4-2s4 1 4 2h4c0-3-4-6-8-6z" opacity=".6"/>
+              <circle cx="18" cy="22" r="3" fill="currentColor"/>
+            </svg>
+            <div>
+              <h4>Wireless Data Link</h4>
+              <p>All sensor data is transmitted wirelessly to the cloud, enabling remote monitoring from any device through the user dashboard.</p>
+            </div>
+          </div>
+          <div class="iot-feat">
+            <svg class="iot-feat-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3">
+              <path d="M6 26l6-8 5 4 7-10 6 8"/>
+              <rect x="4" y="6" width="28" height="24" rx="3"/>
+            </svg>
+            <div>
+              <h4>Environmental Monitoring</h4>
+              <p>Onboard sensors report water temperature, weather conditions, and debris load weight — building a data profile of each mission.</p>
+            </div>
+          </div>
+          <div class="iot-feat">
+            <svg class="iot-feat-icon" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3">
+              <rect x="4" y="8" width="28" height="20" rx="3"/>
+              <circle cx="18" cy="18" r="5"/>
+              <circle cx="18" cy="18" r="2" fill="currentColor"/>
+              <circle cx="28" cy="12" r="2" fill="var(--accent-red, #ff4444)">
+                <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+              </circle>
+            </svg>
+            <div>
+              <h4>Live Video Feed</h4>
+              <p>Stream real-time video from the Pi Camera 3 Wide directly to the dashboard, giving operators a live first-person view of the water surface and debris detection in action.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-cta-card reveal">
+        <div class="dash-cta-glow"></div>
+        <div class="dash-cta-content">
+          <div class="dash-cta-badge">
+            <span class="dash-live-dot"></span>
+            Live Telemetry Available
+          </div>
+          <h3>ADDRAR User Dashboard</h3>
+          <p>Access the full telemetry dashboard to monitor GPS position, battery status, motor performance, debris collection, environmental data, and mission history — all in real time.</p>
+          <div class="dash-cta-metrics">
+            <div class="dash-cta-metric"><span>GPS</span>Live Map</div>
+            <div class="dash-cta-metric"><span>Battery</span>Voltage & %</div>
+            <div class="dash-cta-metric"><span>Motors</span>6× RPM</div>
+            <div class="dash-cta-metric"><span>Debris</span>Load & Count</div>
+          </div>
+          <a href="addrar-dashboard.html" target="_blank" class="btn-dashboard-lg">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="2" width="14" height="14" rx="3"/>
+              <path d="M6 10l2 2 4-5"/>
+            </svg>
+            Open Live Dashboard
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px;margin-left:2px">
+              <path d="M3 11L11 3M11 3H5M11 3v6"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Architecture Diagram -->
+    <div class="arch-card reveal">
+      <p class="sec-label" style="margin-bottom:0.3rem">System Architecture</p>
+      <h3 style="font-family:'Syne',sans-serif;font-size:1.1rem;margin-bottom:0.5rem">AI + IoT Data Pipeline</h3>
+      <p style="color:var(--text2);font-size:0.9rem;font-weight:300">From camera detection to your dashboard — here's how data flows through ADDRAR.</p>
+      <div class="arch-flow">
+        <div class="arch-node cam">Pi Camera 3<br>Wide</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node pi">Raspberry<br>Pi 5</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node iot">IoT<br>Telemetry</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node cloud">Cloud<br>Server</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node dash">User<br>Dashboard</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SPECS -->
+<section id="specs">
+  <div class="sec-inner">
+    <p class="sec-label reveal">Technical Specifications</p>
+    <h2 class="sec-title reveal">Specifications</h2>
+    <p class="sec-desc reveal">Detailed technical data from the ARDDAR Assembly engineering drawing (Scale 1:12).</p>
+
+    <div class="specs-grid reveal">
+      <table class="specs-tbl">
+        <tr><td>Vessel Type</td><td>Autonomous Catamaran (Twin Hull)</td></tr>
+        <tr><td>Length</td><td>49.88 inches</td></tr>
+        <tr><td>Width</td><td>61.85 inches</td></tr>
+        <tr><td>Height</td><td>23.74 inches</td></tr>
+        <tr><td>Clearance</td><td>5.88 inches</td></tr>
+        <tr><td>Debris Capacity</td><td>Up to 15 lbs</td></tr>
+        <tr><td>Propulsion</td><td>6× Waterproof Ring Motors + Propellers</td></tr>
+        <tr><td>Control</td><td>AI Autonomous + Remote Controlled</td></tr>
+        <tr><td>Processor</td><td>Raspberry Pi 5</td></tr>
+        <tr><td>Vision</td><td>Pi Camera 3 Wide (AI Detection)</td></tr>
+        <tr><td>IoT Telemetry</td><td>Live GPS, battery, motor, debris & environmental data</td></tr>
+        <tr><td>Propulsion Power</td><td>3× 6S Li-Po Batteries</td></tr>
+        <tr><td>Electronics Power</td><td>1× 2S Li-Po Battery</td></tr>
+        <tr><td>Max Range</td><td>150 meters</td></tr>
+        <tr><td>ESC</td><td>6× Electronic Speed Controllers</td></tr>
+        <tr><td>Drawing Scale</td><td>1:12</td></tr>
+        <tr><td>University</td><td>Texas A&M University–Corpus Christi</td></tr>
+      </table>
+      <div>
+        <div class="bom-title">Bill of Materials</div>
+        <table class="bom-tbl">
+          <thead><tr><th>#</th><th>Part</th><th>Qty</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Boat 2.0 Hull</td><td>1</td></tr>
+            <tr><td>2</td><td>Waterproof Ring Motor</td><td>6</td></tr>
+            <tr><td>3</td><td>Camera Box Assembly</td><td>1</td></tr>
+            <tr><td>4</td><td>Motor + Propeller</td><td>6</td></tr>
+            <tr><td>5</td><td>Electronic Box Top</td><td>1</td></tr>
+            <tr><td>6</td><td>ESC</td><td>6</td></tr>
+            <tr><td>7</td><td>Side Skull Window</td><td>2</td></tr>
+            <tr><td>8</td><td>Motor Box Large Top</td><td>1</td></tr>
+            <tr><td>9</td><td>Motor Box Small Top</td><td>2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="f-logo">ADDRAR IV</div>
+  <div class="f-sub">Autonomous Debris Detection & Removal Robot — TAMUCC | 150m Range</div>
+  <div class="f-links">
+    <a href="#about">About</a>
+    <a href="#features">Capabilities</a>
+    <a href="#ai-detection">AI Vision</a>
+    <a href="#benefits">Benefits</a>
+    <a href="#performance">Performance</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#iot">IoT</a>
+    <a href="#specs">Specs</a>
+    <a href="addrar-dashboard.html" target="_blank">Dashboard</a>
+  </div>
+  <div class="f-copy">&copy; 2026 ADDRAR IV Project — Texas A&M University–Corpus Christi. All rights reserved.</div>
+</footer>
+
+<script>
+// Mobile nav
+const hamburger=document.getElementById('hamburger'),navLinks=document.getElementById('navLinks');
+hamburger.addEventListener('click',()=>navLinks.classList.toggle('open'));
+navLinks.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>navLinks.classList.remove('open')));
+
+// Scroll reveal
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach((e,i)=>{if(e.isIntersecting){setTimeout(()=>e.target.classList.add('vis'),i*60);obs.unobserve(e.target)}})
+},{threshold:0.1});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+
+// Bar animation
+const barObs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){
+    e.target.querySelectorAll('.bar-fill').forEach((b,i)=>{setTimeout(()=>{b.style.width=b.dataset.w+'%'},i*120)});
+    barObs.unobserve(e.target)}})
+},{threshold:0.3});
+const bc=document.querySelector('.perf-bars-container');if(bc)barObs.observe(bc);
+
+// Lightbox
+function openLightbox(el){const img=el.querySelector('img');document.getElementById('lightboxImg').src=img.src;
+  document.getElementById('lightbox').classList.add('active');document.body.style.overflow='hidden'}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('active');document.body.style.overflow=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox()});
+</script>
+</body>
+</html>

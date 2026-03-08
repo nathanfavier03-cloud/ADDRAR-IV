@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADDRAR Live Telemetry Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000000;
+            min-height: 100vh;
+            padding: 24px;
+            color: #ffffff;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 32px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #00d9ff 0%, #0099cc 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #000000;
+            box-shadow: 0 8px 24px rgba(0, 217, 255, 0.3);
+        }
+
+        .title {
+            font-size: 36px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            background: linear-gradient(135deg, #00d9ff 0%, #00ff88 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: #888888;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .header-right {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        /* Buttons */
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d9ff 0%, #0099cc 100%);
+            color: #000000;
+            font-weight: 700;
+            box-shadow: 0 4px 16px rgba(0, 217, 255, 0.3);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 217, 255, 0.5);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: #00d9ff;
+            border: 1px solid rgba(0, 217, 255, 0.3);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(0, 217, 255, 0.1);
+            border-color: #00d9ff;
+            box-shadow: 0 4px 16px rgba(0, 217, 255, 0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Status indicators */
+        .status-group {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .status-item {
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 217, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-connected {
+            background: #22c55e;
+        }
+
+        .status-recording {
+            background: #10b981;
+        }
+
+        .timer {
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: 700;
+            color: #00d9ff;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Battery Cards Grid */
+        .battery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .battery-card {
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.05) 0%, rgba(0, 255, 136, 0.02) 100%);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            border-radius: 12px;
+            padding: 24px;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .battery-card:hover {
+            border-color: rgba(0, 217, 255, 0.5);
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.1) 0%, rgba(0, 255, 136, 0.05) 100%);
+            box-shadow: 0 8px 24px rgba(0, 217, 255, 0.15);
+            transform: translateY(-4px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #888888;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: #00ff88;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .charge-value {
+            font-size: 40px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00d9ff 0%, #00ff88 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .charge-label {
+            font-size: 11px;
+            color: #666666;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 12px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 217, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d9ff 0%, #00ff88 100%);
+            border-radius: 3px;
+            transition: width 0.3s;
+            box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+        }
+
+        .voltage-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+
+        .voltage-label {
+            color: #666666;
+        }
+
+        .voltage-value {
+            color: #00d9ff;
+            font-family: 'Courier New', monospace;
+            font-weight: 600;
+        }
+
+        /* Charts Section */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.05) 0%, rgba(0, 255, 136, 0.02) 100%);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            border-radius: 12px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .chart-card:hover {
+            border-color: rgba(0, 217, 255, 0.5);
+            box-shadow: 0 8px 24px rgba(0, 217, 255, 0.15);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.1);
+        }
+
+        .chart-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .chart-value {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00d9ff 0%, #00ff88 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .chart-unit {
+            font-size: 11px;
+            color: #666666;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .chart-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: #666666;
+            font-size: 14px;
+        }
+
+        /* Map and Video Section */
+        .media-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .media-card {
+            background: linear-gradient(135deg, rgba(0, 217, 255, 0.05) 0%, rgba(0, 255, 136, 0.02) 100%);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            border-radius: 12px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .media-card:hover {
+            border-color: rgba(0, 217, 255, 0.5);
+            box-shadow: 0 8px 24px rgba(0, 217, 255, 0.15);
+        }
+
+        .media-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 217, 255, 0.02);
+        }
+
+        .media-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: #ef4444;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            background: #ef4444;
+            border-radius: 50%;
+            animation: pulse 1s infinite;
+        }
+
+        .media-content {
+            padding: 0;
+            height: 350px;
+            display: flex;
+            align-items: stretch;
+            justify-content: stretch;
+            background: #0f172a;
+            position: relative;
+        }
+
+        .iframe-container {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .media-placeholder {
+            text-align: center;
+            color: #64748b;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .media-placeholder svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        #mapContainer {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #mapContainer .leaflet-container {
+            background: #000000 !important;
+            height: 100% !important;
+        }
+
+        /* Footer */
+        .footer {
+            padding-top: 24px;
+            border-top: 1px solid rgba(0, 217, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #666666;
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .charts-grid, .media-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 16px;
+            }
+
+            .header-right {
+                width: 100%;
+            }
+
+            .battery-grid {
+                grid-template-columns: 1fr;
+            }
+
+            button {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .title {
+                font-size: 24px;
+            }
+        }
+
+        .color-green {
+            color: #22c55e;
+        }
+
+        .color-cyan {
+            color: #06b6d4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-left">
+                <div class="logo">AR</div>
+                <div>
+                    <div class="title">ADDRAR</div>
+                    <div class="subtitle">Live telemetry and monitoring system</div>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <button class="btn-primary" onclick="startMission()" id="startBtn">▶ Start Mission</button>
+                <button class="btn-secondary" onclick="downloadReport()">⬇ Download Report</button>
+                <button class="btn-secondary" onclick="togglePause()" id="pauseBtn" disabled>⏸ Pause</button>
+                <div class="status-item">
+                    <span class="timer" id="timer">00:00:00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Battery Cards -->
+        <div class="battery-grid">
+            <div class="battery-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>⚡</span>
+                        <span>Battery % Electronics</span>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="charge-value" id="electronics-charge">85<span style="font-size: 20px;">%</span></div>
+                <div class="charge-label">Charge</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="electronics-bar" style="width: 85%;"></div>
+                </div>
+                <div class="voltage-display">
+                    <span class="voltage-label">Voltage</span>
+                    <span class="voltage-value" id="electronics-voltage">7.40V</span>
+                </div>
+            </div>
+
+            <div class="battery-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>⚡</span>
+                        <span>Battery % Propulsion 1</span>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="charge-value" id="propulsion1-charge">78<span style="font-size: 20px;">%</span></div>
+                <div class="charge-label">Charge</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="propulsion1-bar" style="width: 78%;"></div>
+                </div>
+                <div class="voltage-display">
+                    <span class="voltage-label">Voltage</span>
+                    <span class="voltage-value" id="propulsion1-voltage">22.20V</span>
+                </div>
+            </div>
+
+            <div class="battery-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>⚡</span>
+                        <span>Battery % Propulsion 2</span>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="charge-value" id="propulsion2-charge">92<span style="font-size: 20px;">%</span></div>
+                <div class="charge-label">Charge</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="propulsion2-bar" style="width: 92%;"></div>
+                </div>
+                <div class="voltage-display">
+                    <span class="voltage-label">Voltage</span>
+                    <span class="voltage-value" id="propulsion2-voltage">22.20V</span>
+                </div>
+            </div>
+
+            <div class="battery-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>⚡</span>
+                        <span>Battery % Propulsion 3</span>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="charge-value" id="propulsion3-charge">67<span style="font-size: 20px;">%</span></div>
+                <div class="charge-label">Charge</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="propulsion3-bar" style="width: 67%;"></div>
+                </div>
+                <div class="voltage-display">
+                    <span class="voltage-label">Voltage</span>
+                    <span class="voltage-value" id="propulsion3-voltage">22.20V</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title">
+                        <span>🗑️</span>
+                        <div>
+                            <div>Debris Collected</div>
+                            <div class="chart-value color-green" id="debris-count">34</div>
+                            <div class="chart-unit">items total</div>
+                        </div>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="chart-container">
+                    <div id="debrisChartContainer" class="chart-placeholder">Start a mission to see debris collection data</div>
+                    <canvas id="debrisChart" style="display: none;"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title">
+                        <span>⛵</span>
+                        <div>
+                            <div>Boat Speed</div>
+                            <div class="chart-value color-cyan" id="speed-value">2.50 mph</div>
+                            <div class="chart-unit">1.12 m/s</div>
+                        </div>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="chart-container">
+                    <div id="speedChartContainer" class="chart-placeholder">Start a mission to see speed data</div>
+                    <canvas id="speedChart" style="display: none;"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map and Video -->
+        <div class="media-grid">
+            <div class="media-card">
+                <div class="media-header">
+                    <div class="media-title">
+                        <span>🛰️</span>
+                        <span>Boat Location (Satellite)</span>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="media-content" style="padding: 0;">
+                    <div id="mapContainer" style="width: 100%; height: 100%; border-radius: 8px;"></div>
+                </div>
+            </div>
+
+            <div class="media-card">
+                <div class="media-header">
+                    <div class="media-title">
+                        <span>📹</span>
+                        <span>Live Video Feed</span>
+                    </div>
+                    <div class="live-badge">
+                        <div class="live-dot"></div>
+                        <span>Live</span>
+                    </div>
+                </div>
+                <div class="media-content">
+                    <div id="videoPlaceholder" class="media-placeholder">
+                        <div style="margin-bottom: 16px; font-size: 32px;">📹</div>
+                        <p>Camera feed incoming</p>
+                        <p style="font-size: 11px; color: #475569; margin-top: 8px;">Connecting to live stream...</p>
+                    </div>
+                    <iframe 
+                        id="videoFrame"
+                        class="iframe-container"
+                        src="https://live.addrarlivevideo.com/"
+                        allow="fullscreen"
+                        style="display: none;"
+                    ></iframe>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <div>Last update: <span id="lastUpdate">00:00:00</span></div>
+            <div>
+                <span>Telemetry Endpoint: sim.addrarlivevideo.com/telemetry</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State management
+        let telemetryData = {
+            electronics: { charge: 85, voltage: 7.4 },
+            propulsion1: { charge: 78, voltage: 22.2 },
+            propulsion2: { charge: 92, voltage: 22.2 },
+            propulsion3: { charge: 67, voltage: 22.2 },
+            boatSpeed: 2.5,
+            debrisCount: 34,
+            location: { latitude: 27.716600, longitude: -97.325800 },
+            timestamp: new Date().toLocaleTimeString()
+        };
+
+        let missionState = 'idle'; // idle, running, paused
+        let elapsedTime = 0;
+        let telemetryHistory = [];
+        let timerInterval = null;
+        let dataCollectionInterval = null;
+        let chartsInitialized = false;
+        let debrisChart = null;
+        let speedChart = null;
+        let map = null;
+        let boatMarker = null;
+
+        // Initialize map
+        function initMap() {
+            try {
+                const mapContainer = document.getElementById('mapContainer');
+                if (!mapContainer) {
+                    console.error('Map container not found');
+                    return;
+                }
+
+                // Initialize map with proper settings
+                map = L.map('mapContainer', {
+                    center: [telemetryData.location.latitude, telemetryData.location.longitude],
+                    zoom: 16,
+                    zoomControl: true
+                });
+
+                // Add satellite imagery tile layer
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri',
+                    maxZoom: 19,
+                    minZoom: 1
+                }).addTo(map);
+
+                // Add boat marker with cyan color
+                boatMarker = L.circleMarker([telemetryData.location.latitude, telemetryData.location.longitude], {
+                    radius: 12,
+                    fillColor: '#00d9ff',
+                    color: '#0099cc',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }).addTo(map);
+
+                boatMarker.bindPopup('🚤 Boat Location<br/>Lat: ' + telemetryData.location.latitude.toFixed(6) + '<br/>Lon: ' + telemetryData.location.longitude.toFixed(6));
+
+                // Invalidate size after initialization
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+
+                console.log('Map initialized successfully');
+            } catch (error) {
+                console.error('Map initialization error:', error);
+            }
+        }
+
+        // Initialize connection
+        function initConnection() {
+            console.log('🔌 Initializing telemetry connection to sim.addrarlivevideo.com/telemetry');
+            connectToTelemetry();
+            updateUI();
+        }
+
+        // Connect to telemetry endpoint
+        function connectToTelemetry() {
+            console.log('🔌 Connecting to telemetry...');
+            pollTelemetry();
+        }
+
+        // Poll telemetry data with multiple retry strategies
+        function pollTelemetry() {
+            let pollCount = 0;
+            let lastSuccessfulPoll = null;
+            
+            setInterval(async () => {
+                pollCount++;
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+                    
+                    const response = await fetch('https://sim.addrarlivevideo.com/telemetry', {
+                        method: 'GET',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'Cache-Control': 'no-cache'
+                        },
+                        mode: 'cors',
+                        credentials: 'omit',
+                        signal: controller.signal
+                    });
+                    
+                    clearTimeout(timeoutId);
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log(`✅ Poll #${pollCount}: Success - Data received at ${new Date().toLocaleTimeString()}`);
+                        console.log('Data:', data);
+                        lastSuccessfulPoll = new Date().toLocaleTimeString();
+                        updateTelemetryData(data);
+                    } else {
+                        console.warn(`⚠️ Poll #${pollCount}: HTTP ${response.status} ${response.statusText}`);
+                    }
+                } catch (error) {
+                    if (error.name === 'AbortError') {
+                        console.error(`❌ Poll #${pollCount}: Request timeout (5s)`);
+                    } else {
+                        console.error(`❌ Poll #${pollCount}: ${error.message}`);
+                    }
+                    
+                    if (lastSuccessfulPoll) {
+                        console.log(`Last successful poll: ${lastSuccessfulPoll}`);
+                    }
+                }
+            }, 1000); // Poll every second
+        }
+
+        // Update telemetry data
+        function updateTelemetryData(data) {
+            if (!data) {
+                console.error('❌ No data provided to updateTelemetryData');
+                return;
+            }
+            
+            console.group('📊 TELEMETRY UPDATE - ' + new Date().toLocaleTimeString());
+            
+            try {
+                let updatesApplied = 0;
+                
+                // Battery Electronics
+                if (data.battery_electronics_percent !== undefined) {
+                    telemetryData.electronics.charge = Math.round(data.battery_electronics_percent);
+                    if (data.voltage_electronics !== undefined) {
+                        telemetryData.electronics.voltage = data.voltage_electronics;
+                    }
+                    console.log(`✓ Electronics Battery: ${data.battery_electronics_percent.toFixed(1)}% → ${telemetryData.electronics.charge}%`);
+                    updatesApplied++;
+                }
+                
+                // Battery Propulsion 1
+                if (data.battery_propulsion1_percent !== undefined) {
+                    telemetryData.propulsion1.charge = Math.round(data.battery_propulsion1_percent);
+                    if (data.voltage_propulsion !== undefined) {
+                        telemetryData.propulsion1.voltage = data.voltage_propulsion;
+                    }
+                    console.log(`✓ Propulsion 1 Battery: ${data.battery_propulsion1_percent.toFixed(1)}% → ${telemetryData.propulsion1.charge}%`);
+                    updatesApplied++;
+                }
+                
+                // Battery Propulsion 2
+                if (data.battery_propulsion2_percent !== undefined) {
+                    telemetryData.propulsion2.charge = Math.round(data.battery_propulsion2_percent);
+                    if (data.voltage_propulsion !== undefined) {
+                        telemetryData.propulsion2.voltage = data.voltage_propulsion;
+                    }
+                    console.log(`✓ Propulsion 2 Battery: ${data.battery_propulsion2_percent.toFixed(1)}% → ${telemetryData.propulsion2.charge}%`);
+                    updatesApplied++;
+                }
+                
+                // Battery Propulsion 3
+                if (data.battery_propulsion3_percent !== undefined) {
+                    telemetryData.propulsion3.charge = Math.round(data.battery_propulsion3_percent);
+                    if (data.voltage_propulsion !== undefined) {
+                        telemetryData.propulsion3.voltage = data.voltage_propulsion;
+                    }
+                    console.log(`✓ Propulsion 3 Battery: ${data.battery_propulsion3_percent.toFixed(1)}% → ${telemetryData.propulsion3.charge}%`);
+                    updatesApplied++;
+                }
+                
+                // Speed (m/s to mph conversion)
+                if (data.speed_ms !== undefined) {
+                    telemetryData.boatSpeed = parseFloat((data.speed_ms * 2.237).toFixed(2));
+                    console.log(`✓ Speed: ${data.speed_ms.toFixed(2)} m/s → ${telemetryData.boatSpeed} mph`);
+                    updatesApplied++;
+                }
+                
+                // Debris
+                if (data.debris_count !== undefined) {
+                    telemetryData.debrisCount = data.debris_count;
+                    console.log(`✓ Debris Count: ${telemetryData.debrisCount}`);
+                    updatesApplied++;
+                }
+                
+                // GPS Location
+                if (data.gps_lat !== undefined && data.gps_lon !== undefined) {
+                    telemetryData.location.latitude = data.gps_lat;
+                    telemetryData.location.longitude = data.gps_lon;
+                    console.log(`✓ GPS Location: ${data.gps_lat.toFixed(4)}, ${data.gps_lon.toFixed(4)}`);
+                    updatesApplied++;
+                }
+                
+                telemetryData.timestamp = new Date().toLocaleTimeString();
+                console.log(`\n✅ Applied ${updatesApplied} updates to dashboard`);
+                console.groupEnd();
+                
+                // Update UI with new data
+                updateUI();
+            } catch (error) {
+                console.error('❌ Error updating telemetry:', error);
+                console.groupEnd();
+            }
+        }
+
+        // Update UI
+        function updateUI() {
+            // Battery cards
+            document.getElementById('electronics-charge').textContent = telemetryData.electronics.charge + '%';
+            document.getElementById('electronics-bar').style.width = telemetryData.electronics.charge + '%';
+            document.getElementById('electronics-voltage').textContent = telemetryData.electronics.voltage.toFixed(2) + 'V';
+
+            document.getElementById('propulsion1-charge').textContent = telemetryData.propulsion1.charge + '%';
+            document.getElementById('propulsion1-bar').style.width = telemetryData.propulsion1.charge + '%';
+            document.getElementById('propulsion1-voltage').textContent = telemetryData.propulsion1.voltage.toFixed(2) + 'V';
+
+            document.getElementById('propulsion2-charge').textContent = telemetryData.propulsion2.charge + '%';
+            document.getElementById('propulsion2-bar').style.width = telemetryData.propulsion2.charge + '%';
+            document.getElementById('propulsion2-voltage').textContent = telemetryData.propulsion2.voltage.toFixed(2) + 'V';
+
+            document.getElementById('propulsion3-charge').textContent = telemetryData.propulsion3.charge + '%';
+            document.getElementById('propulsion3-bar').style.width = telemetryData.propulsion3.charge + '%';
+            document.getElementById('propulsion3-voltage').textContent = telemetryData.propulsion3.voltage.toFixed(2) + 'V';
+
+            // Speed and debris
+            document.getElementById('speed-value').textContent = telemetryData.boatSpeed.toFixed(2) + ' mph';
+            document.getElementById('debris-count').textContent = telemetryData.debrisCount;
+
+            // Last update
+            document.getElementById('lastUpdate').textContent = telemetryData.timestamp;
+
+            // Update map marker
+            if (map && boatMarker) {
+                boatMarker.setLatLng([telemetryData.location.latitude, telemetryData.location.longitude]);
+                boatMarker.setPopupContent('Boat Location<br/>Lat: ' + telemetryData.location.latitude.toFixed(6) + '<br/>Lon: ' + telemetryData.location.longitude.toFixed(6));
+                map.setView([telemetryData.location.latitude, telemetryData.location.longitude], 16);
+            }
+
+            // Update charts if mission running
+            if (missionState === 'running' && telemetryHistory.length > 0) {
+                updateCharts();
+            }
+        }
+
+        // Start mission
+        function startMission() {
+            missionState = 'running';
+            elapsedTime = 0;
+            telemetryHistory = [];
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+
+            // Timer
+            timerInterval = setInterval(() => {
+                elapsedTime++;
+                const hours = Math.floor(elapsedTime / 3600);
+                const minutes = Math.floor((elapsedTime % 3600) / 60);
+                const seconds = elapsedTime % 60;
+                document.getElementById('timer').textContent = 
+                    String(hours).padStart(2, '0') + ':' +
+                    String(minutes).padStart(2, '0') + ':' +
+                    String(seconds).padStart(2, '0');
+            }, 1000);
+
+            // Data collection
+            dataCollectionInterval = setInterval(() => {
+                telemetryHistory.push({
+                    ...telemetryData,
+                    elapsedTime
+                });
+
+                // Initialize charts on first data
+                if (telemetryHistory.length === 1) {
+                    initCharts();
+                }
+            }, 1000);
+        }
+
+        // Toggle pause
+        function togglePause() {
+            if (missionState === 'running') {
+                missionState = 'paused';
+                clearInterval(timerInterval);
+                clearInterval(dataCollectionInterval);
+                document.getElementById('pauseBtn').textContent = '▶ Resume';
+            } else if (missionState === 'paused') {
+                missionState = 'running';
+                startTimerAndCollection();
+                document.getElementById('pauseBtn').textContent = '⏸ Pause';
+            }
+        }
+
+        function startTimerAndCollection() {
+            timerInterval = setInterval(() => {
+                elapsedTime++;
+                const hours = Math.floor(elapsedTime / 3600);
+                const minutes = Math.floor((elapsedTime % 3600) / 60);
+                const seconds = elapsedTime % 60;
+                document.getElementById('timer').textContent = 
+                    String(hours).padStart(2, '0') + ':' +
+                    String(minutes).padStart(2, '0') + ':' +
+                    String(seconds).padStart(2, '0');
+            }, 1000);
+
+            dataCollectionInterval = setInterval(() => {
+                telemetryHistory.push({
+                    ...telemetryData,
+                    elapsedTime
+                });
+            }, 1000);
+        }
+
+        // Initialize charts
+        function initCharts() {
+            if (chartsInitialized) return;
+            chartsInitialized = true;
+
+            document.getElementById('debrisChartContainer').style.display = 'none';
+            document.getElementById('debrisChart').style.display = 'block';
+
+            document.getElementById('speedChartContainer').style.display = 'none';
+            document.getElementById('speedChart').style.display = 'block';
+
+            const ctx1 = document.getElementById('debrisChart').getContext('2d');
+            debrisChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: telemetryHistory.map((_, i) => i),
+                    datasets: [{
+                        label: 'Debris Count',
+                        data: telemetryHistory.map(d => d.debrisCount),
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        tension: 0.3,
+                        fill: true,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: {
+                                color: 'rgba(100, 116, 139, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(100, 116, 139, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('speedChart').getContext('2d');
+            speedChart = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: telemetryHistory.map((_, i) => i),
+                    datasets: [{
+                        label: 'Boat Speed (mph)',
+                        data: telemetryHistory.map(d => d.boatSpeed),
+                        borderColor: '#06b6d4',
+                        backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                        tension: 0.3,
+                        fill: true,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: {
+                                color: 'rgba(100, 116, 139, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(100, 116, 139, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update charts
+        function updateCharts() {
+            if (debrisChart) {
+                debrisChart.data.labels = telemetryHistory.map((_, i) => i);
+                debrisChart.data.datasets[0].data = telemetryHistory.map(d => d.debrisCount);
+                debrisChart.update();
+            }
+            if (speedChart) {
+                speedChart.data.labels = telemetryHistory.map((_, i) => i);
+                speedChart.data.datasets[0].data = telemetryHistory.map(d => d.boatSpeed);
+                speedChart.update();
+            }
+        }
+
+        // Download report
+        function downloadReport() {
+            if (telemetryHistory.length === 0) {
+                alert('No mission data to export. Start a mission first!');
+                return;
+            }
+
+            const headers = [
+                'Time',
+                'Elapsed Time',
+                'Electronics Charge (%)',
+                'Electronics Voltage (V)',
+                'Propulsion 1 Charge (%)',
+                'Propulsion 1 Voltage (V)',
+                'Propulsion 2 Charge (%)',
+                'Propulsion 2 Voltage (V)',
+                'Propulsion 3 Charge (%)',
+                'Propulsion 3 Voltage (V)',
+                'Boat Speed (mph)',
+                'Debris Detected',
+                'Latitude',
+                'Longitude'
+            ];
+
+            const rows = telemetryHistory.map(record => [
+                record.timestamp,
+                formatElapsedTime(record.elapsedTime),
+                record.electronics.charge,
+                record.electronics.voltage.toFixed(2),
+                record.propulsion1.charge,
+                record.propulsion1.voltage.toFixed(2),
+                record.propulsion2.charge,
+                record.propulsion2.voltage.toFixed(2),
+                record.propulsion3.charge,
+                record.propulsion3.voltage.toFixed(2),
+                record.boatSpeed.toFixed(2),
+                record.debrisCount,
+                record.location.latitude.toFixed(6),
+                record.location.longitude.toFixed(6)
+            ]);
+
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(row => row.join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+
+            const missionDate = new Date().toISOString().split('T')[0];
+            const missionTime = new Date().toISOString().split('T')[1].replace(/:/g, '-').slice(0, 8);
+            const filename = `ADDRAR-Mission-Report-${missionDate}-${missionTime}.csv`;
+
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            alert(`✓ Report downloaded! (${telemetryHistory.length} data points)\nFile: ${filename}`);
+        }
+
+        function formatElapsedTime(seconds) {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = seconds % 60;
+            return String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            initMap();
+            initConnection();
+            
+            // Handle video iframe loading
+            const videoFrame = document.getElementById('videoFrame');
+            const videoPlaceholder = document.getElementById('videoPlaceholder');
+            
+            setTimeout(() => {
+                videoFrame.onload = () => {
+                    videoFrame.style.display = 'block';
+                    videoPlaceholder.style.display = 'none';
+                };
+                videoFrame.style.display = 'block';
+                videoPlaceholder.style.display = 'none';
+            }, 500);
+        });
+    </script>
+</body>
+</html>
